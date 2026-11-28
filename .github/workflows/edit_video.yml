@@ -29,6 +29,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
+          python scripts/generate_audio_assets.py
           python scripts/ai_director.py
           python scripts/video_editor.py
           python scripts/thumbnail_maker.py
