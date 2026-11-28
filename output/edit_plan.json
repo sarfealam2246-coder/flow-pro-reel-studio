@@ -6,30 +6,66 @@
       "file": "clip_1.mp4",
       "trimStart": 0.0,
       "trimEnd": 15.04,
-      "speed": 1.02,
+      "speed": 1.0,
       "transition": "fade"
     },
     {
       "file": "clip_2.mp4",
       "trimStart": 0.0,
       "trimEnd": 15.04,
-      "speed": 1.02,
+      "speed": 1.0,
       "transition": "fade"
     }
   ],
   "sfxEvents": [
     {
-      "timeSec": 15.04,
-      "sfx": "whoosh",
-      "volume": 0.45
+      "timeSec": 0.25,
+      "sfx": "pop",
+      "volume": 0.75
     },
     {
-      "timeSec": 0.3,
-      "sfx": "pop",
-      "volume": 0.5
+      "timeSec": 14.89,
+      "sfx": "whoosh",
+      "volume": 0.75
+    },
+    {
+      "timeSec": 21.66,
+      "sfx": "boom",
+      "volume": 0.8
+    },
+    {
+      "timeSec": 23.46,
+      "sfx": "comedy_boing",
+      "volume": 0.75
     }
   ],
-  "captions": [],
-  "thumbnailHook": "असली सच देख लो!",
-  "thumbnailVisualPrompt": "Dramatic vertical Indian story poster scene: यह 30 सेकंड की भोजपुरी 3D जुगाड़ू कॉमेडी रील है।\n1. दोनों कैरेक्टर की असली भोजपुरी आवाज़ और डायलॉग को 100% साफ़ और आगे रखना (कोई अलग AI वॉइसओवर मत जोड, cinematic lighting, no text"
+  "captions": [
+    {
+      "start": 0.25,
+      "end": 6.0,
+      "text": "बबलू का देसी जुगाड़ फेल!"
+    },
+    {
+      "start": 6.15,
+      "end": 11.9,
+      "text": "आगे जो हुआ वो देखो 😂"
+    },
+    {
+      "start": 12.04,
+      "end": 17.79,
+      "text": "बबलू भैया का नया जुगाड़ 🔥"
+    },
+    {
+      "start": 17.94,
+      "end": 23.69,
+      "text": "लल्लू तो गया काम से! 😱"
+    },
+    {
+      "start": 23.83,
+      "end": 29.58,
+      "text": "अंत तक जरूर देखना 👀"
+    }
+  ],
+  "thumbnailHook": "बबलू का देसी जुगाड़ फेल!",
+  "thumbnailVisualPrompt": "Dramatic colorful 3D cartoon Indian village comedy poster: यह 30 सेकंड की भोजपुरी 3D कॉमेडी रील है (लल्लू और बबलू भैया की मच्छर भगाने वाली देसी जुगाड़ मशीन की कहानी)।\n1. दोनों कैरेक्टर की असली भोजपुर, NO text"
 }
