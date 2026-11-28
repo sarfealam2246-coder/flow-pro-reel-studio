@@ -33,6 +33,27 @@ export default function App() {
     })();
   }, []);
 
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files || []).slice(0, 6);
+    if (picked.length === 0) {
+      setFiles([]);
+      return;
+    }
+    setStatusMsg('वीडियो लोड हो रहे हैं...');
+    try {
+      const cached = await Promise.all(
+        picked.map(async (f) => {
+          const buf = await f.arrayBuffer();
+          return new File([buf], f.name, { type: f.type || 'video/mp4' });
+        })
+      );
+      setFiles(cached);
+      setStatusMsg(`${cached.length} वीडियो तैयार हैं! अब हरा बटन दबाएँ।`);
+    } catch (err: unknown) {
+      setStatusMsg(err instanceof Error ? err.message : 'फ़ाइल पढ़ने में दिक्कत आई — कृपया Download/Files से चुनें।');
+    }
+  };
+
   const handleSaveKey = async (field: keyof StudioVault, val: string, label: string) => {
     const next = { ...vault, [field]: val.trim() };
     setVault(next);
@@ -138,7 +159,7 @@ export default function App() {
                 type="file"
                 accept="video/mp4,video/*"
                 multiple
-                onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 6))}
+                onChange={handleFilePick}
                 className="w-full text-xs bg-[#F0F2F5] border border-gray-300 rounded-lg p-2.5"
               />
               {files.length > 0 && (
