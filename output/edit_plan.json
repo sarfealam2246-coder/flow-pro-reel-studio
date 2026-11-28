@@ -1,0 +1,35 @@
+{
+  "hasSpeech": true,
+  "musicMood": "comedy",
+  "clips": [
+    {
+      "file": "clip_1.mp4",
+      "trimStart": 0.0,
+      "trimEnd": 15.04,
+      "speed": 1.02,
+      "transition": "fade"
+    },
+    {
+      "file": "clip_2.mp4",
+      "trimStart": 0.0,
+      "trimEnd": 15.04,
+      "speed": 1.02,
+      "transition": "fade"
+    }
+  ],
+  "sfxEvents": [
+    {
+      "timeSec": 15.04,
+      "sfx": "whoosh",
+      "volume": 0.45
+    },
+    {
+      "timeSec": 0.3,
+      "sfx": "pop",
+      "volume": 0.5
+    }
+  ],
+  "captions": [],
+  "thumbnailHook": "असली सच देख लो!",
+  "thumbnailVisualPrompt": "Dramatic vertical Indian story poster scene: यह 30 सेकंड की भोजपुरी 3D जुगाड़ू कॉमेडी रील है।\n1. दोनों कैरेक्टर की असली भोजपुरी आवाज़ और डायलॉग को 100% साफ़ और आगे रखना (कोई अलग AI वॉइसओवर मत जोड, cinematic lighting, no text"
+}
