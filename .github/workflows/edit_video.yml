@@ -1,0 +1,43 @@
+name: AI Pro Video Editor & Thumbnail Studio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repo-edit
+  cancel-in-progress: false
+
+jobs:
+  edit-video:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install FFmpeg & Hindi Fonts
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - run: pip install -r scripts/requirements.txt
+      - name: Run AI Director, 3-Layer FFmpeg Editor & Story Thumbnail Maker
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python scripts/ai_director.py
+          python scripts/video_editor.py
+          python scripts/thumbnail_maker.py
+      - name: Save Output & Clean Raw Input Clips
+        run: |
+          git config user.name "Flow Studio Bot"
+          git config user.email "bot@users.noreply.github.com"
+          rm -rf input_clips/*.mp4 input_clips/*.mov input_clips/*.mkv input_clips/*.webm || true
+          git add -A output/ input_clips/
+          git diff --staged --quiet || git commit -m "chore: edited reel & story thumbnail ready"
+          git pull --rebase -X theirs || git rebase --abort || true
+          git push || true
