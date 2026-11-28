@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 import requests
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = ROOT / "output"
@@ -53,11 +53,15 @@ def generate_base_image(prompt: str, out_path: Path) -> bool:
             except Exception:
                 continue
 
-    # Fallback: extract high-contrast frame from final_reel.mp4
     final_mp4 = OUTPUT_DIR / "final_reel.mp4"
     if final_mp4.exists():
+        res_d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(final_mp4)], capture_output=True, text=True)
+        try:
+            ss = max(1.0, float(res_d.stdout.strip()) * 0.72)
+        except Exception:
+            ss = 2.0
         res = subprocess.run(
-            ["ffmpeg", "-y", "-ss", "1.0", "-i", str(final_mp4), "-vframes", "1", "-q:v", "2", str(out_path)],
+            ["ffmpeg", "-y", "-ss", f"{ss:.1f}", "-i", str(final_mp4), "-vframes", "1", "-q:v", "2", str(out_path)],
             capture_output=True,
         )
         if res.returncode == 0 and out_path.exists():
@@ -78,23 +82,37 @@ def find_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 def overlay_story_text(img_path: Path, hook_text: str):
-    img = Image.open(img_path).convert("RGBA").resize((1080, 1920))
+    img = Image.open(img_path).convert("RGB").resize((1080, 1920))
+    img = ImageEnhance.Color(img).enhance(1.30)
+    img = ImageEnhance.Contrast(img).enhance(1.18)
+    img = ImageEnhance.Sharpness(img).enhance(1.25)
+
+    img = img.convert("RGBA")
     overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
-    # Top dark banner for high-contrast story hook readability
-    draw.rectangle([(0, 110), (1080, 420)], fill=(15, 23, 42, 205))
-    font = find_font(86)
-    text = (hook_text or "असली सच देख लो!").strip()[:36]
+    for y in range(520):
+        alpha = int(210 * (1 - y / 520))
+        draw.line([(0, y), (1080, y)], fill=(10, 10, 20, alpha))
 
-    bbox = draw.textbbox((0, 0), text, font=font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    x = max(40, (1080 - tw) // 2)
-    y = 110 + (310 - th) // 2
+    words = (hook_text or "बबलू का देसी जुगाड़ फेल!").strip().split()
+    mid = max(1, len(words) // 2)
+    line1 = " ".join(words[:mid])
+    line2 = " ".join(words[mid:]) if len(words) > 1 else ""
 
-    # Thick black stroke + bright yellow text
-    draw.text((x, y), text, font=font, fill=(250, 204, 21, 255), stroke_width=5, stroke_fill=(0, 0, 0, 255))
+    font1 = find_font(96)
+    font2 = find_font(92)
+
+    b1 = draw.textbbox((0, 0), line1, font=font1)
+    x1 = max(40, (1080 - (b1[2] - b1[0])) // 2)
+    draw.text((x1, 130), line1, font=font1, fill=(255, 255, 255, 255), stroke_width=8, stroke_fill=(0, 0, 0, 255))
+
+    if line2:
+        b2 = draw.textbbox((0, 0), line2, font=font2)
+        tw2 = b2[2] - b2[0]
+        x2 = max(40, (1080 - tw2) // 2)
+        draw.rounded_rectangle([(x2 - 28, 250), (x2 + tw2 + 28, 375)], radius=18, fill=(220, 38, 38, 240))
+        draw.text((x2, 260), line2, font=font2, fill=(250, 204, 21, 255), stroke_width=7, stroke_fill=(0, 0, 0, 255))
 
     final = Image.alpha_composite(img, overlay).convert("RGB")
     final.save(img_path, quality=95)
@@ -103,8 +121,8 @@ def overlay_story_text(img_path: Path, hook_text: str):
 def main():
     plan_path = OUTPUT_DIR / "edit_plan.json"
     plan = json.loads(plan_path.read_text(encoding="utf-8")) if plan_path.exists() else {}
-    hook = plan.get("thumbnailHook") or "असली सच देख लो!"
-    vis_prompt = plan.get("thumbnailVisualPrompt") or "Dramatic cinematic Indian short story vertical poster, vibrant lighting, no text"
+    hook = plan.get("thumbnailHook") or "बबलू का देसी जुगाड़ फेल!"
+    vis_prompt = plan.get("thumbnailVisualPrompt") or "Dramatic colorful 3D Indian village comedy poster, vibrant lighting, no text"
 
     out_thumb = OUTPUT_DIR / "thumbnail.png"
     ok = generate_base_image(vis_prompt, out_thumb)
