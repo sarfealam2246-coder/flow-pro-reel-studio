@@ -29,6 +29,7 @@ def probe_clip(path: Path) -> dict:
 
 
 def extract_quoted_hook(edit_prompt: str) -> str:
+    """If user explicitly wrote thumbnail text in quotes in Edit Prompt, extract it directly."""
     matches = re.findall(r'["\u201c]([^"\u201d]{4,40})["\u201d]', edit_prompt or "")
     for m in matches:
         if any(ord(ch) > 127 for ch in m) or len(m.split()) >= 2:
@@ -39,6 +40,32 @@ def extract_quoted_hook(edit_prompt: str) -> str:
 def parse_json_safe(text: str):
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.IGNORECASE | re.MULTILINE)
     return json.loads(cleaned)
+
+
+def build_default_captions(total_dur: float, hook: str, edit_prompt: str) -> list[dict]:
+    """Guarantee timed playing captions across the full reel if AI returns empty captions."""
+    lines = []
+    clean_hook = (hook or "देसी जुगाड़ कॉमेडी!").strip()
+    lines.append(clean_hook)
+    if total_dur >= 8.0:
+        lines.append("आगे जो हुआ वो देखो 😂")
+    if total_dur >= 14.0:
+        lines.append("बबलू भैया का नया जुगाड़ 🔥")
+    if total_dur >= 20.0:
+        lines.append("लल्लू तो गया काम से! 😱")
+    if total_dur >= 25.0:
+        lines.append("अंत तक जरूर देखना 👀")
+
+    n = max(1, len(lines))
+    usable = max(2.0, total_dur - 0.6)
+    slot = usable / n
+    out = []
+    for i, txt in enumerate(lines):
+        st = round(0.25 + i * slot, 2)
+        en = round(min(total_dur - 0.25, st + max(1.6, slot - 0.15)), 2)
+        if en > st + 0.4:
+            out.append({"start": st, "end": en, "text": txt})
+    return out
 
 
 def upload_to_gemini(path: Path, gemini_key: str) -> str | None:
@@ -117,16 +144,16 @@ Return ONLY valid JSON:
     {{"timeSec": 14.5, "sfx": "whoosh", "volume": 0.75}}
   ],
   "captions": [
-    {{"start": 0.3, "end": 3.0, "text": "Short punchy Hindi/Hinglish line"}}
+    {{"start": 0.3, "end": 3.0, "text": "Short punchy Hindi/Hinglish dialogue or story line"}}
   ],
   "thumbnailHook": "2-4 punchy Hindi words matching this exact story",
   "thumbnailVisualPrompt": "Vivid 9:16 poster scene matching the story, NO text"
 }}
 
 CRITICAL RULES:
-- Do NOT cut off dialogue at the start or end of speaking clips! Keep speed=1.0 when characters speak.
-- Always include 3-5 well-timed sfxEvents (pop, whoosh, boom, comedy_boing, suspense_hit, sparkle) matching the Edit Prompt.
-- Always generate 5-8 timed captions matching the spoken dialogue in Hindi/Hinglish.
+- Do NOT cut off dialogue at the start or end of speaking clips! Keep speed=1.0 when characters speak so dialogue never cuts off.
+- Always include at least 3-5 well-timed sfxEvents (pop, whoosh, boom, comedy_boing, suspense_hit, sparkle) matching the Edit Prompt.
+- ALWAYS generate 5-10 short, punchy, timed "captions" (2-3 seconds each, 3-6 words per line in Hindi/Hinglish) covering the entire video so text plays continuously on screen! Listen to the actual dialogue in the video and caption what characters say + funny reactions.
 - Always honor any quoted thumbnail text in the Edit Prompt!
 """
     parts.append({"text": director_instruction})
@@ -149,11 +176,19 @@ CRITICAL RULES:
 
 
 def call_text_director_fallback(clips_info: list[dict], edit_prompt: str) -> dict | None:
+    """If Gemini video upload fails, use Groq text AI so Edit Prompt, Captions & Hook are NEVER ignored!"""
+    total_dur = round(sum(c["duration"] for c in clips_info), 2)
     prompt = f"""
-Read the user's Edit Prompt and create a complete JSON edit plan for clips {json.dumps(clips_info)}:
+Read the user's Edit Prompt and create a complete JSON edit plan for clips {json.dumps(clips_info)} (total {total_dur}s):
 Edit Prompt: \"\"\"{edit_prompt}\"\"\"
 Return ONLY JSON with keys:
-hasSpeech (bool), musicMood (comedy|suspense|emotional|energetic), clips (list of {{file, trimStart: 0.0, trimEnd: clip duration, speed: 1.0, transition: "fade"}}), sfxEvents (list of {{timeSec, sfx: pop|whoosh|boom|comedy_boing|suspense_hit|sparkle, volume: 0.75}}), captions (list of {{start, end, text}}), thumbnailHook (2-4 Hindi words from the prompt), thumbnailVisualPrompt.
+- hasSpeech (bool)
+- musicMood (comedy|suspense|emotional|energetic)
+- clips (list of {{file, trimStart: 0.0, trimEnd: clip duration, speed: 1.0, transition: "fade"}})
+- sfxEvents (list of 4-6 events {{timeSec, sfx: pop|whoosh|boom|comedy_boing|suspense_hit|sparkle, volume: 0.75}})
+- captions (REQUIRED: list of 5-8 short timed Hindi/Hinglish lines {{start, end, text}} of 2-3 seconds each covering 0.2s to {max(2.0, total_dur - 0.5)}s based on the story!)
+- thumbnailHook (2-4 Hindi words from the prompt)
+- thumbnailVisualPrompt (vivid 9:16 scene, NO text)
 """
     gq_key = os.getenv("GROQ_API_KEY", "").strip()
     if gq_key:
@@ -230,6 +265,7 @@ def main():
     edit_prompt = prompt_file.read_text(encoding="utf-8").strip() if prompt_file.exists() else "Make it fast, engaging with comedy music and sound effects."
 
     clips_info = [probe_clip(c) for c in clips[:8]]
+    total_dur = sum(c["duration"] for c in clips_info)
     plan = call_gemini_director(clips_info, edit_prompt)
     if not isinstance(plan, dict) or not plan.get("clips"):
         plan = call_text_director_fallback(clips_info, edit_prompt)
@@ -250,13 +286,14 @@ def main():
             t_acc += d
         sfx_events.append({"timeSec": round(max(1.0, t_acc * 0.72), 2), "sfx": "boom", "volume": 0.8})
         sfx_events.append({"timeSec": round(max(1.5, t_acc * 0.78), 2), "sfx": "comedy_boing" if mood == "comedy" else "sparkle", "volume": 0.75})
+        hook = quoted_hook or "देसी जुगाड़ फेल!"
         plan = {
             "hasSpeech": any(c["hasAudio"] for c in clips_info),
             "musicMood": mood,
             "clips": clip_plans,
             "sfxEvents": sfx_events,
-            "captions": [],
-            "thumbnailHook": quoted_hook or "देसी जुगाड़ फेल!",
+            "captions": build_default_captions(total_dur, hook, edit_prompt),
+            "thumbnailHook": hook,
             "thumbnailVisualPrompt": f"Dramatic colorful 3D cartoon Indian village comedy poster: {edit_prompt[:140]}, NO text",
         }
     else:
@@ -268,6 +305,8 @@ def main():
                 cp["speed"] = 1.0
                 cp["trimStart"] = 0.0
                 cp["trimEnd"] = match["duration"]
+        if not plan.get("captions") and "no text" not in edit_prompt.lower() and "no caption" not in edit_prompt.lower():
+            plan["captions"] = build_default_captions(total_dur, plan.get("thumbnailHook", ""), edit_prompt)
 
     meta = call_viral_strategist(edit_prompt, plan)
     tags_str = " ".join(meta.get("hashtags", []))
